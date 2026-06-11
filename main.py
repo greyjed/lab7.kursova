@@ -52,9 +52,21 @@ class Animal:
     def name(self) -> str:
         return self._name
 
+    @name.setter
+    def name(self, value: str):
+        if not value or not value.strip():
+            raise ValueError("Ім'я не може бути порожнім!")
+        self._name = value.strip()
+
     @property
     def age(self) -> int:
         return self._age
+
+    @age.setter
+    def age(self, value: int):
+        if not isinstance(value, int) or value < 0 or value > 30:
+            raise ValueError("Вік повинен бути цілим числом від 0 до 30 років!")
+        self._age = value
 
     def __str__(self) -> str:
         adopt_status = "доступно" if self._is_adoptable else "недоступно"
@@ -77,6 +89,16 @@ class Dog(Animal):
         super().__init__(name, age, status)
         self._breed = breed
 
+    @property
+    def breed(self) -> str:
+        return self._breed
+    
+    @breed.setter
+    def breed(self, value: str):
+        if not value or not value.strip():
+            raise ValueError("Порода не може бути порожньою!")
+        self._breed = value.strip()
+
     def get_info(self) -> str:
         return f"[СОБАКА] {super().get_info()}, Порода: {self._breed}"
 
@@ -85,6 +107,16 @@ class Cat(Animal):
     def __init__(self, name: str, age: int, is_indoor: bool, status: HealthStatus = HealthStatus.HEALTHY):
         super().__init__(name, age, status)
         self._is_indoor = is_indoor
+
+    @property
+    def is_indoor(self) -> bool:
+        return self._is_indoor
+    
+    @is_indoor.setter
+    def is_indoor(self, value: bool):
+        if not isinstance(value, bool):
+            raise ValueError("Тип проживання має бути логічного (True/False)!")
+        self._is_indoor = value
 
     def get_info(self) -> str:
         type_str = "Домашній" if self._is_indoor else "Вуличний"
@@ -95,6 +127,16 @@ class Exotic(Animal):
     def __init__(self, name: str, age: int, origin: str, status: HealthStatus = HealthStatus.HEALTHY):
         super().__init__(name, age, status)
         self._origin = origin
+
+    @property
+    def origin(self) -> str:
+        return self._origin
+    
+    @origin.setter
+    def origin(self, value: str):
+        if not value or not value.strip():
+            raise ValueError("Країна походження не може бути порожньою!")
+        self._origin = value.strip()
 
     def get_info(self) -> str:
         return f"[ЕКЗОТ] {super().get_info()}, Країна: {self._origin}"
@@ -147,6 +189,25 @@ class Shelter:
         for i in range(0, len(self._animals), page_size):
             yield self._animals[i:i + page_size]
 
+    def __getitem__(self, idx: int) -> Animal:
+        """Магічний метод для пошуку об'єкта за індексом."""
+        return self._animals[idx]
+
+    def search_by_name(self, query: str) -> List[Animal]:
+        """Пошук тварин за підрядком в імені."""
+        return [a for a in self._animals if query.lower() in a.name.lower()]
+
+    def sort_animals(self, by_field: str, reverse: bool = False) -> None:
+        """Сортування тварин за віком або ім'ям."""
+        if by_field == "age":
+            self._animals.sort(key=lambda a: a.age, reverse=reverse)
+        elif by_field == "name":
+            self._animals.sort(key=lambda a: a.name.lower(), reverse=reverse)
+
+    def filter_by_status(self, status: HealthStatus) -> List[Animal]:
+        """Фільтрація за статусом здоров'я."""
+        return [a for a in self._animals if a._status == status]
+
     def save_to_pickle(self, filename: str) -> None:
         with open(filename, 'wb') as f:
             pickle.dump(self, f)
@@ -184,7 +245,25 @@ class Shelter:
                 self.cost_calculator.base_rate = data["base_rate"]
         print(f"[JSON] Нову конфігурацію успішно завантажено")
 
+class AnimalEditor:
+    """Контекстний менеджер для безпечного редагування тварини (Fault Tolerance/Rollback)."""
+    def __init__(self, animal: Animal):
+        self.animal = animal
+        self._backup_dict = {}
 
+    def __enter__(self):
+        self._backup_dict = self.animal.__dict__.copy()
+        return self.animal
+
+    def __exit__(self, exc_type, exc_val, traceback):
+        if exc_type is not None:
+            self.animal.__dict__.update(self._backup_dict)
+            print(f"\n[Rollback] Редагування скасовано через помилку: {exc_val}")
+            return True  # Перехоплюємо виняток для стійкості програми
+        else:
+            print("\n[Commit] Зміни успішно застосовано до об'єкта.")
+            return False
+        
 # --- КОНТЕКСТНИЙ МЕНЕДЖЕР ---
 
 class QuarantineSession:
@@ -225,12 +304,16 @@ class ShelterCLI:
         print("1. Додати нову тварину (Собака, Кіт, Екзот)")
         print("2. Показати всіх тварин у притулку (Пагінація за допомогою генератора)")
         print("3. Показати тварин на карантині (Фільтрація кастомним ітератором)")
-        print("4. Розрахувати витрати на утримання (Виклик функтора зі станом)")
-        print("5. Запустити тестову сесію карантину (Контекстний менеджер)")
-        print("6. Зберегти повний стан притулку (Pickle-серіалізація)")
-        print("7. Завантажити повний стан притулку (Pickle-десеріалізація)")
-        print("8. Експортувати звіт про тварин у табличний файл CSV")
-        print("9. Оновити ліміти та налаштування із зовнішнього JSON")
+        print("4. Пошук тварин за іменем 🔍")
+        print("5. Сортування тварин (за віком / за ім'ям) 📊")
+        print("6. Фільтрація за статусом здоров'я 🩺")
+        print("7. Пошук та РЕДАГУВАННЯ даних тварини (через 'with') 🛠️")
+        print("8. Розрахувати витрати на утримання (Виклик функтора зі станом)")
+        print("9. Запустити тестову сесію карантину (Контекстний менеджер)")
+        print("10. Зберегти повний стан притулку (Pickle-серіалізація)")
+        print("11. Завантажити повний стан притулку (Pickle-десеріалізація)")
+        print("12. Експортувати звіт про тварин у табличний файл CSV")
+        print("13. Оновити ліміти та налаштування із зовнішнього JSON")
         print("0. Вихід із програми")
         print("======================================================================")
 
@@ -242,31 +325,25 @@ class ShelterCLI:
 
             # Обробка винятків навколо логіки диспетчеризації команд
             try:
-                match choice:
-                    case "1":
-                        self._menu_add_animal()
-                    case "2":
-                        self._menu_show_all_pages()
-                    case "3":
-                        self._menu_show_quarantine()
-                    case "4":
-                        self._menu_calculate_expenses()
-                    case "5":
-                        self._menu_trigger_quarantine_session()
-                    case "6":
-                        self.shelter.save_to_pickle("database.pkl")
-                    case "7":
-                        # Відновлюємо та замінюємо поточний об'єкт притулку
-                        self.shelter = Shelter.load_from_pickle("database.pkl")
-                    case "8":
-                        self.shelter.export_to_csv("animals_report.csv")
-                    case "9":
-                        self.shelter.load_config_from_json("config.json")
+               match choice:
+                    case "1": self._menu_add_animal()
+                    case "2": self._menu_show_all_pages()
+                    case "3": self._menu_show_quarantine()
+                    case "4": self._menu_search_animals()    # Нове
+                    case "5": self._menu_sort_animals()      # Нове
+                    case "6": self._menu_filter_animals()    # Нове
+                    case "7": self._menu_edit_animal()       # Нове
+                    case "8": self._menu_calculate_expenses()
+                    case "9": self._menu_trigger_quarantine_session()
+                    case "10": self.shelter.save_to_pickle("database.pkl")
+                    case "11": self.shelter = Shelter.load_from_pickle("database.pkl")
+                    case "12": self.shelter.export_to_csv("animals_report.csv")
+                    case "13": self.shelter.load_config_from_json("config.json")
                     case "0":
                         print("Дякуємо за використання системи. Завершення роботи...")
                         sys.exit(0)
                     case _:
-                        print("[Попередження] Некоректний вибір! Спробуйте ввести число від 0 до 9.")
+                        print("[Попередження] Некоректний вибір!")
             
             except ValueError as e:
                 print(f"[Помилка введення даних]: {e}. Спробуйте ще раз!")
@@ -384,6 +461,56 @@ class ShelterCLI:
             print(f"  [Процес] Ветеринар проводить обстеження {target_animal.name}...")
             time.sleep(duration)
 
+    def _menu_search_animals(self) -> None:
+        query = input("\nВведіть ім'я для пошуку: ").strip()
+        results = self.shelter.search_by_name(query)
+        print(f"Знайдено тварин: {len(results)}")
+        for animal in results:
+            print(f"  -> {animal.get_info()}")
+
+    def _menu_sort_animals(self) -> None:
+        crit = input("Сортувати за: 1 - Віком, 2 - Ім'ям: ").strip()
+        rev = input("За спаданням? (y/n): ").strip().lower() == 'y'
+        if crit == "1":
+            self.shelter.sort_animals("age", rev)
+        elif crit == "2":
+            self.shelter.sort_animals("name", rev)
+        print("[Успішно] Список відсортовано.")
+
+    def _menu_filter_animals(self) -> None:
+        ch = input("Статус: 1-Healthy, 2-Sick, 3-Quarantine: ").strip()
+        status_map = {"1": HealthStatus.HEALTHY, "2": HealthStatus.SICK, "3": HealthStatus.QUARANTINE}
+        if ch in status_map:
+            for animal in self.shelter.filter_by_status(status_map[ch]):
+                print(f"  * {animal.get_info()}")
+        else:
+            print("[Помилка] Некоректний вибір.")
+
+    def _menu_edit_animal(self) -> None:
+        if len(self.shelter) == 0:
+            print("У притулку немає тварин для редагування!")
+            return
+
+        for idx in range(len(self.shelter)):
+            print(f" [{idx}] -> {self.shelter[idx].get_info()}")
+
+        try:
+            idx = int(input("\nВведіть індекс тварини для редагування: ").strip())
+            target_animal = self.shelter[idx]  # Використовує магічний __getitem__
+        except (ValueError, IndexError):
+            print("[Помилка] Некоректний індекс!")
+            return
+
+        print(f"\nРедагуємо: {target_animal.name}")
+        # Використання нового AnimalEditor
+        with AnimalEditor(target_animal) as animal:
+            new_name = input(f"Нове ім'я (поточне [{animal.name}]): ").strip()
+            if new_name:
+                animal.name = new_name
+
+            new_age = input(f"Новий вік (поточний [{animal.age}]): ").strip()
+            if new_age:
+                animal.age = int(new_age)
 
 # === 2. АРХІТЕКТУРНИЙ ПАТЕРН "ТОЧКА ВХОДУ" (ENTRY POINT) ===
 

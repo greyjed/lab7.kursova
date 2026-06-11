@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vntu-shelter-system"
+version = "1.0.0"
+description = "Об'єктно-орієнтована інформаційна система управління притулком для тварин з підтримкою персистентності та CLI"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+    { name = "Хіврич Юрій", email = "urijhivric318@gmail.com" }
+]
+keywords = ["vntu", "lab7", "system-analysis", "oop", "cli", "serialization"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Operating System :: OS Independent",
+]
+
+[project.scripts]
+shelter-app = "main:main"

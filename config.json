@@ -1,5 +1,5 @@
 {
     "shelter_name": "ВНТУ Головний Притулок",
-    "max_capacity": 15,
-    "base_rate": 75.0
+    "max_capacity": 6,
+    "base_rate": 110.0
 }
